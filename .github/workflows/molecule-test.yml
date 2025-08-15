@@ -2,11 +2,17 @@ name: Molecule Test
 
 on:
   push:
-    branches:
-      - main
+    branches-ignore:
+      - 'release'
+      - 'release/**'
+    tags-ignore:
+      - 'v*'
+      - 'release*'
   pull_request:
-    branches:
-      - main
+    branches-ignore:
+      - 'release'
+      - 'release/**'
+  workflow_dispatch:
 
 jobs:
   test:
@@ -28,5 +34,4 @@ jobs:
 
       - name: Run Molecule tests
         run: |
-          cd molecule/default
           molecule test
