@@ -1,0 +1,206 @@
+---
+
+- name: Ensure mail transfer agent is installed
+  ansible.builtin.package:
+    name: "{{ basic_mail_packages | default(['postfix']) }}"
+    state: present
+  when: basic_install_mail_packages | default(false) | bool
+
+- name: Change mailname (Debian/Ubuntu)
+  ansible.builtin.copy:
+    content: "{{ basic_mail_name }}"
+    dest: "/etc/mailname"
+    mode: "0644"
+    owner: root
+    group: root
+  when:
+    - basic_mail_name is defined and basic_mail_name
+    - distro_family == 'debian'
+  notify: Restart mail service
+
+- name: Add aliases for mail redirection
+  ansible.builtin.lineinfile:
+    dest: /etc/aliases
+    regexp: '^root:'
+    line: 'root: {{ basic_redirect_root_mail }}'
+    state: present
+  when: basic_redirect_root_mail is defined and basic_redirect_root_mail
+  notify: Update aliases database
+
+- name: Configure basic Postfix settings
+  ansible.builtin.lineinfile:
+    dest: /etc/postfix/main.cf
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    state: present
+  loop:
+    - regexp: '^inet_interfaces\s*='
+      line: "inet_interfaces = {{ basic_postfix_inet_interfaces }}"
+    - regexp: '^inet_protocols\s*='
+      line: "inet_protocols = {{ basic_postfix_inet_protocols }}"
+    - regexp: '^mydestination\s*='
+      line: "mydestination = $myhostname, localhost.$mydomain, localhost"
+    - regexp: '^smtpd_banner\s*='
+      line: "smtpd_banner = {{ basic_postfix_smtpd_banner }}"
+    - regexp: '^disable_vrfy_command\s*='
+      line: "disable_vrfy_command = {{ 'yes' if basic_postfix_disable_vrfy_command else 'no' }}"
+    - regexp: '^smtp_always_send_ehlo\s*='
+      line: "smtp_always_send_ehlo = {{ 'yes' if basic_postfix_smtp_always_send_ehlo else 'no' }}"
+  when: basic_install_mail_packages | default(false) | bool
+  notify: Restart mail service
+
+- name: Remove relay configuration when no relay is configured
+  ansible.builtin.lineinfile:
+    dest: /etc/postfix/main.cf
+    regexp: '^relayhost\s*='
+    state: absent
+  when:
+    - basic_install_mail_packages | default(false) | bool
+    - not (basic_postfix_relayhost is defined and basic_postfix_relayhost)
+  notify: Restart mail service
+
+- name: Configure Postfix relay host (simple relay without auth)
+  ansible.builtin.lineinfile:
+    dest: /etc/postfix/main.cf
+    regexp: '^relayhost\s*='
+    line: "relayhost = {{ basic_postfix_relayhost }}"
+    state: present
+  when:
+    - basic_install_mail_packages | default(false) | bool
+    - basic_postfix_relayhost is defined and basic_postfix_relayhost
+    - basic_postfix_smtp_auth | length == 0
+  notify: Restart mail service
+
+- name: Remove SASL authentication configuration when not using authenticated relay
+  ansible.builtin.lineinfile:
+    dest: /etc/postfix/main.cf
+    regexp: "{{ item }}"
+    state: absent
+  loop:
+    - '^smtp_sasl_auth_enable\s*='
+    - '^smtp_sasl_password_maps\s*='
+    - '^smtp_sasl_security_options\s*='
+    - '^smtp_sasl_mechanism_filter\s*='
+    - '^smtp_tls_security_level\s*='
+    - '^smtp_use_tls\s*='
+    - '^smtp_tls_CApath\s*='
+    - '^smtp_tls_session_cache_database\s*='
+  when:
+    - basic_install_mail_packages | default(false) | bool
+    - basic_postfix_smtp_auth | length == 0
+  notify: Restart mail service
+
+- name: Configure Postfix relay host with authentication
+  ansible.builtin.lineinfile:
+    dest: /etc/postfix/main.cf
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    state: present
+  loop:
+    - regexp: '^relayhost\s*='
+      line: "relayhost = {{ basic_postfix_relayhost }}"
+    - regexp: '^smtp_sasl_auth_enable\s*='
+      line: "smtp_sasl_auth_enable = yes"
+    - regexp: '^smtp_sasl_password_maps\s*='
+      line: "smtp_sasl_password_maps = hash:/etc/postfix/sasl_passwd"
+    - regexp: '^smtp_sasl_security_options\s*='
+      line: "smtp_sasl_security_options = noanonymous"
+    - regexp: '^smtp_sasl_mechanism_filter\s*='
+      line: "smtp_sasl_mechanism_filter = {{ basic_postfix_smtp_auth.sasl_mechanisms | default('plain login') }}"
+    - regexp: '^smtp_tls_security_level\s*='
+      line: "smtp_tls_security_level = {{ basic_postfix_smtp_auth.tls_security_level | default('encrypt') }}"
+    - regexp: '^smtp_use_tls\s*='
+      line: "smtp_use_tls = yes"
+    - regexp: '^smtp_tls_CApath\s*='
+      line: "smtp_tls_CApath = {{ basic_postfix_smtp_auth.tls_CApath | default(basic_postfix_smtp_tls_ca_path) }}"
+    - regexp: '^smtp_tls_session_cache_database\s*='
+      line: "smtp_tls_session_cache_database = {{ basic_postfix_smtp_tls_session_cache_database }}"
+  when:
+    - basic_install_mail_packages | default(false) | bool
+    - basic_postfix_relayhost is defined and basic_postfix_relayhost
+    - basic_postfix_smtp_auth | length > 0
+    - basic_postfix_smtp_auth.username is defined
+    - basic_postfix_smtp_auth.password is defined
+  notify: Restart mail service
+
+- name: Create SASL password file for authenticated relay
+  ansible.builtin.copy:
+    content: "{{ basic_postfix_relayhost }} {{ basic_postfix_smtp_auth.username }}:{{ basic_postfix_smtp_auth.password }}"
+    dest: /etc/postfix/sasl_passwd
+    mode: "0600"
+    owner: root
+    group: root
+  when:
+    - basic_install_mail_packages | default(false) | bool
+    - basic_postfix_relayhost is defined and basic_postfix_relayhost
+    - basic_postfix_smtp_auth | length > 0
+    - basic_postfix_smtp_auth.username is defined
+    - basic_postfix_smtp_auth.password is defined
+  notify:
+    - Update SASL database
+    - Restart mail service
+
+- name: Remove SASL password file when not using authenticated relay
+  ansible.builtin.file:
+    path: /etc/postfix/sasl_passwd
+    state: absent
+  when:
+    - basic_install_mail_packages | default(false) | bool
+    - basic_postfix_smtp_auth | length == 0
+  notify: Restart mail service
+
+- name: Remove SASL password database when not using authenticated relay
+  ansible.builtin.file:
+    path: /etc/postfix/sasl_passwd.db
+    state: absent
+  when:
+    - basic_install_mail_packages | default(false) | bool
+    - basic_postfix_smtp_auth | length == 0
+  notify: Restart mail service
+
+- name: Install SASL authentication packages for authenticated relay
+  ansible.builtin.package:
+    name: "{{ item }}"
+    state: present
+  loop:
+    - "{{ 'libsasl2-modules' if distro_family == 'debian' else 'cyrus-sasl-plain' }}"
+    - "ca-certificates"
+  when:
+    - basic_install_mail_packages | default(false) | bool
+    - basic_postfix_smtp_auth | length > 0
+    - basic_postfix_smtp_auth.username is defined
+
+- name: Configure additional TLS certificates if specified
+  ansible.builtin.lineinfile:
+    dest: /etc/postfix/main.cf
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    state: "{{ 'present' if item.value else 'absent' }}"
+  loop:
+    - regexp: '^smtp_tls_cert_file\s*='
+      line: "smtp_tls_cert_file = {{ basic_postfix_smtp_auth.tls_cert_file }}"
+      value: "{{ basic_postfix_smtp_auth.tls_cert_file | default('') }}"
+    - regexp: '^smtp_tls_key_file\s*='
+      line: "smtp_tls_key_file = {{ basic_postfix_smtp_auth.tls_key_file }}"
+      value: "{{ basic_postfix_smtp_auth.tls_key_file | default('') }}"
+  when:
+    - basic_install_mail_packages | default(false) | bool
+    - basic_postfix_smtp_auth | length > 0
+  notify: Restart mail service
+
+- name: Configure additional mail settings (advanced)
+  ansible.builtin.lineinfile:
+    dest: "{{ item.path }}"
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    state: present
+  loop: "{{ basic_mail_configs | default([]) }}"
+  when: basic_mail_configs is defined and basic_mail_configs
+  notify: Restart mail service
+
+- name: Ensure Postfix is started and enabled
+  ansible.builtin.service:
+    name: "{{ basic_mail_service | default('postfix') }}"
+    state: started
+    enabled: true
+  when: basic_install_mail_packages | default(false) | bool

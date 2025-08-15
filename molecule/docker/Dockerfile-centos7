@@ -1,0 +1,37 @@
+FROM centos:7
+
+ENV container=docker \
+    LANG=en_US.UTF-8 \
+    LC_ALL=en_US.UTF-8 \
+    TERM=xterm
+
+# Fix CentOS 7 EOL repositories by pointing to vault.centos.org
+RUN sed -i 's/mirrorlist/#mirrorlist/g' /etc/yum.repos.d/CentOS-*.repo && \
+    sed -i 's|#baseurl=http://mirror.centos.org|baseurl=http://vault.centos.org|g' /etc/yum.repos.d/CentOS-*.repo
+
+RUN (cd /lib/systemd/system/sysinit.target.wants/; for i in *; do [ $i == systemd-tmpfiles-setup.service ] || rm -f $i; done); \
+    rm -f /lib/systemd/system/multi-user.target.wants/*;\
+    rm -f /etc/systemd/system/*.wants/*;\
+    rm -f /lib/systemd/system/local-fs.target.wants/*; \
+    rm -f /lib/systemd/system/sockets.target.wants/*udev*; \
+    rm -f /lib/systemd/system/sockets.target.wants/*initctl*; \
+    rm -f /lib/systemd/system/basic.target.wants/*;\
+    rm -f /lib/systemd/system/anaconda.target.wants/*;
+
+RUN yum clean all && yum makecache && yum update -y && \
+    INSTALL_PKGS="openssh-server rsyslog curl initscripts systemd systemd-sysv redhat-lsb-core sudo bash iproute yum-plugin-ovl python3 python3-pip" && \
+    yum -y --setopt=tsflags=nodocs install $INSTALL_PKGS && \
+    sed -i 's/plugins=0/plugins=1/g' /etc/yum.conf && \
+    touch /etc/sysconfig/network && \
+    localedef -f UTF-8 -i en_US en_US.UTF-8
+
+RUN cp /bin/true /sbin/agetty
+
+RUN mkdir -p /etc/systemd/system/systemd-timesyncd.service.d/
+RUN bash -c 'echo -e "[Unit]\nConditionVirtualization=" > /etc/systemd/system/systemd-timesyncd.service.d/override.conf'
+
+STOPSIGNAL SIGRTMIN+3
+
+VOLUME [ "/sys/fs/cgroup" ]
+
+ENTRYPOINT ["/usr/sbin/init"]

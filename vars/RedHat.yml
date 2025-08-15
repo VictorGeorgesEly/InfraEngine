@@ -1,0 +1,94 @@
+---
+
+# Mandatory package for common role
+basic_mandatory_packages:
+  - git
+  - curl
+  - ca-certificates
+  - sudo
+  - python3
+  - python3-pip
+  - python3-devel
+  - python3-setuptools
+  - make
+  - gcc
+  - figlet
+  - bc
+  - bash-completion
+  - tzdata
+  - python3-distro
+
+## Common package that should be installed
+basic_common_packages:
+  - logrotate
+  - anacron
+  - vim
+  - dbus
+  - htop
+  - unzip
+  - zip
+  - dnstop
+  - bind-utils
+  - iftop
+  - iotop
+  - dstat
+  - ncdu
+  - tree
+  - traceroute
+  - sysstat
+  - nload
+  - mtr
+  - mc
+  - ngrep
+  - rsync
+  - man-db
+  - lsof
+  - pv
+  - iperf3
+  - smartmontools
+
+# Distribution and version specific packages
+distro_specific_packages:
+  redhat:
+    legacy:
+      - mailx
+    recent:
+      - mailx
+    epel_packages:
+      "7":
+        - epel-release
+      "8": []
+      "9": []
+    pip_executable:
+      legacy: "pip3"
+      recent: "pip3"
+    is_recent: "{{ ansible_distribution_major_version | int >= 8 }}"
+
+# Package manager configuration
+pkg_manager_update: "{{ 'dnf makecache' if ansible_distribution_major_version | int >= 8 else 'yum makecache' }}"
+
+# Automatic updates configuration
+auto_updates_config:
+  redhat:
+    packages:
+      - "{{ 'dnf-automatic' if ansible_distribution_major_version | int >= 8 else 'yum-cron' }}"
+    service_name: "{{ 'dnf-automatic.timer' if ansible_distribution_major_version | int >= 8 else 'yum-cron' }}"
+    config_dir: "{{ '/etc/dnf' if ansible_distribution_major_version | int >= 8 else '/etc/yum' }}"
+    config_file: "{{ '/etc/dnf/automatic.conf' if ansible_distribution_major_version | int >= 8 else '/etc/yum/yum-cron.conf' }}"
+    cleanup_files: []
+    templates: []
+
+# Time synchronization configuration
+time_sync_config:
+  redhat:
+    legacy:
+      packages:
+        - chrony
+      legacy_packages:
+        - ntp
+    recent:
+      packages:
+        - systemd-timesyncd
+      legacy_packages:
+        - ntp
+        - chrony

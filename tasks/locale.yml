@@ -1,0 +1,49 @@
+---
+
+- name: Run localectl status
+  ansible.builtin.command: /usr/bin/localectl status
+  changed_when: false
+  check_mode: false
+  register: basic_localectl_status_result
+
+- name: Run localectl list-locales
+  ansible.builtin.command: /usr/bin/localectl list-locales
+  changed_when: false
+  check_mode: false
+  register: basic_localectl_list_result
+
+- name: Get locale configuration for current distribution
+  ansible.builtin.set_fact:
+    current_locale_config: "{{ locale_config[distro_family] }}"
+
+- name: Add locales to generation list (Debian/Ubuntu only)
+  ansible.builtin.lineinfile:
+    dest: "{{ current_locale_config.locale_gen_file }}"
+    regexp: "^(# *)?{{ current_locale_config.locale_format | regex_replace('item', item) }}$"
+    line: "{{ current_locale_config.locale_format | regex_replace('item', item) }}"
+    state: present
+  register: basic_locale_genlist_result
+  when: current_locale_config.requires_locale_gen
+  loop: "{{ basic_locale_list + [basic_locale] }}"
+
+- name: Check if locales should be regenerated
+  ansible.builtin.set_fact:
+    basic_regen_locale: "{{ basic_locale_genlist_result.changed | default(false) | bool }}"
+
+- name: Regenerate locales (Debian/Ubuntu only)
+  ansible.builtin.command: "{{ current_locale_config.locale_gen_command }}"
+  when: current_locale_config.requires_locale_gen and basic_regen_locale
+  changed_when: true
+
+- name: Generate locales using localedef (RedHat/CentOS)
+  ansible.builtin.command: "/usr/bin/localedef -i {{ item.split('.')[0] }} -f {{ item.split('.')[1] }} {{ item }}"
+  when:
+    - not current_locale_config.requires_locale_gen
+    - item.split('.')[0] not in basic_localectl_list_result.stdout
+  loop: "{{ basic_locale_list + [basic_locale] }}"
+  changed_when: true
+
+- name: Set system locale
+  ansible.builtin.command: "/usr/bin/localectl set-locale LANG={{ basic_locale }}"
+  when: "'System Locale: LANG=' + basic_locale not in basic_localectl_status_result.stdout"
+  changed_when: true

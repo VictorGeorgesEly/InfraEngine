@@ -1,0 +1,109 @@
+---
+
+# Mandatory package for common role
+basic_mandatory_packages:
+  - aptitude
+  - apt-transport-https
+  - git
+  - software-properties-common
+  - curl
+  - ca-certificates
+  - lsb-release
+  - sudo
+  - python3-minimal
+  - python3-pip
+  - python3-apt
+  - python3-setuptools
+  - python3-dev
+  - make
+  - gcc
+  - figlet
+  - bc
+  - unattended-upgrades
+  - apt-listchanges
+  - bash-completion
+  - tzdata
+  - locales
+
+# Common package that should be installed
+basic_common_packages:
+  - logrotate
+  - anacron
+  - vim
+  - dbus
+  - htop
+  - unzip
+  - zip
+  - dnstop
+  - dnsutils
+  - iftop
+  - iotop
+  - dstat
+  - bsd-mailx
+  - ncdu
+  - tree
+  - traceroute
+  - sysstat
+  - memstat
+  - nload
+  - mtr
+  - mc
+  - ngrep
+  - rsync
+  - man-db
+  - lsof
+  - pv
+  - iperf3
+  - smartmontools
+
+# Distribution and version specific packages
+distro_specific_packages:
+  debian:
+    legacy:
+      - netcat
+    recent:
+      - netcat-traditional
+    epel_packages: {}
+    pip_executable:
+      legacy: "pip3"
+      recent: "pipx"
+    is_recent: "{{ ansible_distribution_version is version('24.04', '>=') if ansible_distribution == 'Ubuntu' else ansible_distribution_major_version | int >= 12 }}"
+
+# Package manager configuration
+pkg_manager_update: "apt update"
+
+# Automatic updates configuration
+auto_updates_config:
+  debian:
+    packages:
+      - unattended-upgrades
+      - apt-listchanges
+    service_name: "unattended-upgrades"
+    config_dir: "/etc/apt/apt.conf.d"
+    listchanges_config: "/etc/apt/listchanges.conf"
+    cleanup_files:
+      - "02periodic"
+      - "10periodic"
+      - "20auto-upgrades"
+      - "50unattended-upgrades"
+    templates:
+      - src: "unattended-upgrade/periodic.j2"
+        dest: "/etc/apt/apt.conf.d/90periodic"
+      - src: "unattended-upgrade/unattended-upgrades.j2"
+        dest: "/etc/apt/apt.conf.d/91unattended-upgrades"
+
+# Time synchronization configuration
+time_sync_config:
+  debian:
+    legacy:
+      packages:
+        - systemd-timesyncd
+      legacy_packages:
+        - ntp
+        - chrony
+    recent:
+      packages:
+        - systemd-timesyncd
+      legacy_packages:
+        - ntp
+        - chrony

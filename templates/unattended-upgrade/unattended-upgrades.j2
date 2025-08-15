@@ -1,0 +1,9 @@
+// {{ ansible_managed }}
+
+// Automatically upgrade security packages
+Unattended-Upgrade::Origins-Pattern {
+    {{ basic_unattended_upgrades_origines_pattern }}
+}
+
+// Automatically reboot
+Unattended-Upgrade::Automatic-Reboot "false";

@@ -1,0 +1,49 @@
+---
+
+- name: Get time synchronization packages for current distribution
+  ansible.builtin.set_fact:
+    time_sync_packages: "{{ time_sync_config[distro_family]['recent' if is_recent_distro else 'legacy']['packages'] }}"
+    legacy_time_sync_packages: "{{ time_sync_config[distro_family]['recent' if is_recent_distro else 'legacy']['legacy_packages'] }}"
+
+- name: Ensure time synchronization package is present
+  ansible.builtin.package:
+    name: "{{ time_sync_packages }}"
+    state: present
+  when: basic_install_time_sync | default(true) | bool
+
+- name: Ensure legacy time synchronization packages are absent
+  ansible.builtin.package:
+    name: "{{ legacy_time_sync_packages }}"
+    state: absent
+  when: basic_remove_legacy_ntp | default(true) | bool
+
+- name: Run timedatectl status
+  ansible.builtin.command: /usr/bin/timedatectl status
+  changed_when: false
+  check_mode: false
+  register: basic_timedatectl_result
+  failed_when: false
+
+- name: Enable timedatectl ntp
+  ansible.builtin.command: "/usr/bin/timedatectl set-ntp yes"
+  when: >-
+    basic_timedatectl_result.rc == 0 and not
+    ('systemd-timesyncd.service active: yes' in basic_timedatectl_result.stdout or
+     'NTP enabled: yes' in basic_timedatectl_result.stdout or
+     'NTP service: active' in basic_timedatectl_result.stdout)
+  changed_when: >-
+    basic_timedatectl_result.rc == 0 and not
+    ('systemd-timesyncd.service active: yes' in basic_timedatectl_result.stdout or
+     'NTP enabled: yes' in basic_timedatectl_result.stdout or
+     'NTP service: active' in basic_timedatectl_result.stdout)
+  failed_when: >-
+    false
+
+- name: Configure NTP servers
+  ansible.builtin.lineinfile:
+    path: "{{ item.path }}"
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    state: present
+  when: basic_ntp_servers is defined and basic_ntp_servers
+  loop: "{{ basic_ntp_config | default([]) }}"

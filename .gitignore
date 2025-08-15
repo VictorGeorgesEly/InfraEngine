@@ -1,0 +1,60 @@
+# IDE files
+.idea
+*.iml
+*.sublime-*
+*.vscode
+.history
+
+# Python files
+*.pyc
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.virtualenv
+.venv
+venv/
+ENV/
+.env
+.cache
+
+# Ansible specific
+*.retry
+.galaxy_install_info
+ansible_collections/
+
+# macOS specific
+.DS_Store
+._*
+.AppleDouble
+.LSOverride
+Icon
+.Spotlight-V100
+.Trashes
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+*.icloud
+
+# Molecule test directories and files
+molecule/*/logs/
+molecule/*/.molecule/
+.molecule/
+molecule/*/cache/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# Editors backup files
+*~
+*.bak
+*.swp
+*.tmp

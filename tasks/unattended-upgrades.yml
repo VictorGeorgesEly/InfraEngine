@@ -1,0 +1,105 @@
+---
+
+- name: Get automatic updates configuration for current distribution
+  ansible.builtin.set_fact:
+    current_auto_updates_config: "{{ auto_updates_config[distro_family] }}"
+
+- name: Install automatic updates packages
+  ansible.builtin.package:
+    name: "{{ current_auto_updates_config.packages }}"
+    state: present
+  when: basic_enable_auto_updates | default(false) | bool
+
+- name: Configure listchanges (Debian/Ubuntu only)
+  ansible.builtin.lineinfile:
+    dest: "{{ current_auto_updates_config.listchanges_config }}"
+    regexp: '^which='
+    line: 'which=both'
+    state: present
+  when:
+    - basic_enable_auto_updates | default(false) | bool
+    - distro_family == 'debian'
+    - current_auto_updates_config.listchanges_config is defined
+
+- name: Remove potential APT config duplicates (Debian/Ubuntu only)
+  ansible.builtin.file:
+    path: "{{ current_auto_updates_config.config_dir }}/{{ item }}"
+    state: absent
+  loop: "{{ current_auto_updates_config.cleanup_files }}"
+  when:
+    - basic_enable_auto_updates | default(false) | bool
+    - distro_family == 'debian'
+    - current_auto_updates_config.cleanup_files | length > 0
+
+- name: Configure automatic updates templates (Debian/Ubuntu only)
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "0644"
+    owner: root
+    group: root
+  loop: "{{ current_auto_updates_config.templates }}"
+  when:
+    - basic_enable_auto_updates | default(false) | bool
+    - distro_family == 'debian'
+    - current_auto_updates_config.templates | length > 0
+
+- name: Configure yum-cron for automatic updates (CentOS 7)
+  ansible.builtin.lineinfile:
+    dest: "{{ current_auto_updates_config.config_file }}"
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    state: present
+  loop:
+    - regexp: '^update_cmd\s*='
+      line: "update_cmd = {{ basic_auto_updates_level }}"
+    - regexp: '^apply_updates\s*='
+      line: "apply_updates = yes"
+    - regexp: '^random_sleep\s*='
+      line: "random_sleep = 360"
+    - regexp: '^email_to\s*='
+      line: "email_to = {{ basic_redirect_root_mail | default('root') }}"
+  when:
+    - basic_enable_auto_updates | default(false) | bool
+    - distro_family == 'redhat'
+    - ansible_distribution_major_version | int == 7
+
+- name: Configure dnf-automatic for automatic updates (CentOS 8+)
+  ansible.builtin.lineinfile:
+    dest: "{{ current_auto_updates_config.config_file }}"
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+    state: present
+  loop:
+    - regexp: '^upgrade_type\s*='
+      line: "upgrade_type = {{ basic_auto_updates_level }}"
+    - regexp: '^apply_updates\s*='
+      line: "apply_updates = yes"
+    - regexp: '^random_sleep\s*='
+      line: "random_sleep = 300"
+    - regexp: '^email_to\s*='
+      line: "email_to = {{ basic_redirect_root_mail | default('root') }}"
+    - regexp: '^reboot\s*='
+      line: "reboot = {{ 'when-needed' if basic_auto_reboot else 'never' }}"
+    - regexp: '^reboot_command\s*='
+      line: "reboot_command = \"shutdown -r +5 'Rebooting after applying package updates'\""
+  when:
+    - basic_enable_auto_updates | default(false) | bool
+    - distro_family == 'redhat'
+    - ansible_distribution_major_version | int >= 8
+
+- name: Enable and start automatic updates service
+  ansible.builtin.systemd:
+    name: "{{ current_auto_updates_config.service_name }}"
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: basic_enable_auto_updates | default(false) | bool
+
+- name: Disable automatic updates service
+  ansible.builtin.systemd:
+    name: "{{ current_auto_updates_config.service_name }}"
+    enabled: false
+    state: stopped
+  when: not (basic_enable_auto_updates | default(false) | bool)
+  failed_when: false

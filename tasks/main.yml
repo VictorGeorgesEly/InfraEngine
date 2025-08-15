@@ -1,0 +1,78 @@
+---
+
+- name: Assert that mandatory vars are set
+  ansible.builtin.assert:
+    that: basic_hostname is defined and basic_hostname
+
+- name: Set distribution family to lowercase for consistency
+  ansible.builtin.set_fact:
+    distro_family: "{{ ansible_os_family | lower }}"
+  tags: basic_basic_always
+
+- name: Fail if OS family is unknown
+  ansible.builtin.fail:
+    msg: "ERROR: Unsupported OS family '{{ ansible_os_family }}'. This role only supports Debian and RedHat based distributions."
+  when: distro_family not in ['debian', 'redhat']
+  tags: basic_basic_always
+
+- name: Include OS-specific variables
+  ansible.builtin.include_vars: "{{ ansible_os_family }}.yml"
+  tags: basic_basic_always
+
+- name: Configure kernel parameters with sysctl
+  ansible.posix.sysctl:
+    key: "{{ item.key }}"
+    value: "{{ item.value }}"
+    state: "{{ item.state | default('present') }}"
+    reload: "{{ item.reload | default(true) }}"
+    sysctl_file: "{{ item.file | default('/etc/sysctl.d/90-ansible.conf') }}"
+    sysctl_set: "{{ item.set | default(true) }}"
+  loop: "{{ basic_sysctl_config | default([]) }}"
+  when: basic_sysctl_config | default([]) | length > 0
+  tags: basic_basic_sysctl
+
+- name: Install and configure packages
+  ansible.builtin.include_tasks: pkg.yml
+  tags: basic_basic_pkg
+
+- name: Configure system time and timezone
+  ansible.builtin.include_tasks: time.yml
+  tags: basic_basic_time
+
+- name: Configure system locale
+  ansible.builtin.include_tasks: locale.yml
+  when: basic_locale is defined and basic_locale
+  tags: basic_locale
+
+- name: Setup users and permissions
+  ansible.builtin.include_tasks: users.yml
+  tags: basic_users
+
+- name: Configure SSH server
+  ansible.builtin.include_tasks: ssh.yml
+  tags: basic_ssh
+
+- name: Configure Bash environment
+  ansible.builtin.include_tasks: bash.yml
+  tags: basic_bash
+
+- name: Set system hostname
+  ansible.builtin.include_tasks: hostname.yml
+  tags: basic_hostname
+
+- name: Configure mail settings
+  ansible.builtin.include_tasks: mail.yml
+  tags: basic_mail
+
+- name: Setup automatic updates
+  ansible.builtin.include_tasks: unattended-upgrades.yml
+  when: basic_enable_auto_updates | default(false) | bool
+  tags: basic_unattended_upgrades
+
+- name: Configure message of the day (MOTD)
+  ansible.builtin.include_tasks: motd.yml
+  tags: basic_motd
+
+- name: Configure journald logging
+  ansible.builtin.include_tasks: journald.yml
+  tags: basic_journald

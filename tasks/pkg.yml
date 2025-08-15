@@ -1,0 +1,38 @@
+---
+
+- name: Ensure EPEL repositories are present for RedHat/CentOS
+  ansible.builtin.package:
+    name: "{{ distro_specific_packages[distro_family]['epel_packages'][ansible_distribution_major_version] }}"
+  when: distro_family == 'redhat' and distro_specific_packages[distro_family]['epel_packages'][ansible_distribution_major_version] is defined
+
+- name: Update package cache for current distribution
+  ansible.builtin.include_tasks: update_cache.yml
+
+- name: Install mandatory packages
+  ansible.builtin.package:
+    name: "{{ basic_mandatory_packages }}"
+
+- name: Install common packages
+  ansible.builtin.package:
+    name: "{{ basic_common_packages }}"
+
+- name: Determine if we are using a recent distribution
+  ansible.builtin.set_fact:
+    is_recent_distro: "{{ distro_specific_packages[distro_family]['is_recent'] }}"
+
+- name: Install extra and specific packages
+  ansible.builtin.package:
+    name: "{{ basic_extra_packages + distro_specific_packages[distro_family]['recent' if is_recent_distro else 'legacy'] }}"
+    state: present
+
+- name: Ensure Python2 lib are presents (CentOS 7)
+  ansible.builtin.package:
+    name:
+      - python-setuptools
+  when: ansible_distribution == 'CentOS' and ansible_distribution_major_version == '7'
+
+- name: Install pip packages
+  community.general.pip:
+    executable: "{{ distro_specific_packages[distro_family]['pip_executable']['recent' if is_recent_distro else 'legacy'] }}"
+    name: "{{ basic_pip_packages }}"
+    state: present

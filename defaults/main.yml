@@ -1,0 +1,252 @@
+---
+
+###########################################
+# USER MANAGEMENT
+###########################################
+
+# Users with sudo privileges
+# Options:
+#   - user: <username> (required) - Name of the user to create
+#   - password: <hashed_password> - Password hash (generate with `mkpasswd --method=SHA-512`)
+#   - shell: <path_to_shell> - Login shell (default: /bin/bash)
+#   - groups: <list_of_groups> - Additional groups to add the user to
+#   - authorized_keys: <list_of_ssh_keys> - List of SSH public keys for the user
+#   - allow_password_auth: true|false - Allow SSH password authentication (default: false)
+#   - create_home: true|false - Create home directory (default: true)
+#   - home: <path> - Custom home directory path
+#   - comment: <string> - User description/comment
+#   - exclusive_ssh_keys: true|false - Replace all existing SSH keys (default: true)
+#   - sudo_commands: <list_of_commands> - List of specific commands user can run with sudo
+#   - sudo_nopasswd: true|false - Allow sudo without password for specific commands (default: true)
+basic_sudo_users: []
+
+# Standard users without sudo privileges
+# Options: same as basic_sudo_users above
+# These users won't be added to sudo group by default, but can be given specific sudo permissions
+basic_standard_users: []
+
+# List of users to remove
+# The associated primary group will also be removed if it's empty after user deletion
+basic_to_remove_users: []
+
+# Allow members of the sudo group to use sudo without password
+# When true, all users in sudo group can execute any command with sudo without entering a password
+basic_passwordless_sudo: false
+
+###########################################
+# PACKAGE MANAGEMENT
+###########################################
+
+# Extra packages to install across all supported distributions
+# These packages will be installed in addition to common and mandatory packages
+# Example: ['vim', 'git', 'htop']
+basic_extra_packages: []
+
+# Python packages to install via pip
+# For Debian/Ubuntu: on Ubuntu 24+ these will be installed with pipx
+basic_pip_packages:
+  - speedtest-cli
+  - bpytop
+
+###########################################
+# SYSTEM CONFIGURATION
+###########################################
+
+# Set the system time zone
+# Examples: "Europe/Paris", "America/New_York", "Etc/UTC"
+# Leave empty to keep the current time zone
+basic_time_zone: ""
+
+# Primary locale to set for the system
+# Example: "en_US.UTF-8"
+# This will be set as the system's default locale
+# Leave empty to keep the current locale
+basic_locale: ""
+
+# Additional locales to generate
+# Only UTF-8 locales are supported
+# Example: ["fr_FR.UTF-8", "es_ES.UTF-8"]
+basic_locale_list: []
+
+# Fully Qualified Domain Name (FQDN) for the system
+# This will be set in /etc/hosts alongside the hostname
+# Example: "server.example.com"
+basic_fully_qualified_domain_name: ""
+
+# Short hostname for the system
+# This will be set as the machine's hostname
+# Example: "webserver"
+basic_hostname: ""
+
+# Disable atomic writes to /etc/hosts
+# Set to true when /etc/hosts is on a mounted filesystem
+# that doesn't support atomic writes
+basic_hosts_unsafe_writes: false
+
+###########################################
+# MAIL CONFIGURATION
+###########################################
+
+# Email address to redirect root's mail to
+# Example: "admin@example.com" or "user1"
+basic_redirect_root_mail: ""
+
+# The domain name used for outgoing mail addresses
+# Defaults to the FQDN if set
+basic_mail_name: "{{ basic_fully_qualified_domain_name }}"
+
+# Whether to install a Mail Transfer Agent (MTA)
+# Set to true to install the default MTA (Postfix)
+basic_install_mail_packages: false
+
+# Mail packages to install
+# Default is Postfix, but you can specify alternatives like Exim
+basic_mail_packages: ['postfix']
+
+# Mail service name for handler operations
+# Used to restart the mail service after configuration changes
+basic_mail_service: 'postfix'
+
+# Postfix relay configuration
+# Set to configure Postfix as a relay (smarthost)
+# Example: "[smtp.gmail.com]:587" or "mail.example.com"
+basic_postfix_relayhost: ""
+
+# Postfix SMTP authentication (for relays requiring authentication)
+# Leave empty ({}) for relay without authentication
+# Example for Gmail:
+# basic_postfix_smtp_auth:
+#   username: "your-email@gmail.com"
+#   password: "your-app-password"
+#   sasl_mechanisms: "plain login"
+#   tls_security_level: "encrypt"
+#   tls_CApath: "/etc/ssl/certs"
+#   tls_cert_file: ""
+#   tls_key_file: ""
+basic_postfix_smtp_auth: {}
+
+# Postfix network configuration
+# Default configuration for basic setup
+basic_postfix_inet_interfaces: "loopback-only"
+basic_postfix_inet_protocols: "ipv4"
+
+# Additional Postfix security settings
+basic_postfix_smtpd_banner: "$myhostname ESMTP $mail_name"
+basic_postfix_disable_vrfy_command: true
+basic_postfix_smtp_always_send_ehlo: true
+
+# Postfix TLS settings (applied when using authenticated relay)
+basic_postfix_smtp_tls_ca_path: "/etc/ssl/certs"
+basic_postfix_smtp_tls_session_cache_database: "btree:${data_directory}/smtp_scache"
+
+# Advanced MTA configuration settings
+# Use this for custom configurations that override the automated setup
+# Example:
+# basic_mail_configs:
+#   - path: /etc/postfix/main.cf
+#     regexp: '^message_size_limit\s*='
+#     line: 'message_size_limit = 52428800'
+basic_mail_configs: []
+
+###########################################
+# AUTOMATIC UPDATES
+###########################################
+
+# Whether to enable automatic security updates
+basic_enable_auto_updates: true
+
+# For Debian/Ubuntu: Pattern for unattended-upgrades
+# Controls which repositories are used for automatic updates
+basic_unattended_upgrades_origines_pattern: |
+  "origin=Ubuntu,archive=${distro_codename}-security,label=Ubuntu";
+
+# For RedHat/CentOS: Update level configuration
+# Options: "default" (security only), "security", "bugfix", "enhancement", "newpackage"
+basic_auto_updates_level: "security"
+
+# Whether to automatically reboot after updates (if required)
+basic_auto_reboot: false
+
+# Time for automatic reboot (if enabled)
+basic_auto_reboot_time: "02:00"
+
+###########################################
+# SECURITY & UPDATES
+###########################################
+
+# SSH Server Configuration
+# All settings are applied to /etc/ssh/sshd_config
+basic_ssh_password_authentication: "no"  # Whether to allow password authentication
+basic_ssh_permit_root_login: "no"        # Whether to allow root to login via SSH
+basic_ssh_allow_agent_forwarding: "yes"  # Whether to allow SSH agent forwarding
+basic_ssh_allow_tcp_forwarding: "yes"    # Whether to allow TCP forwarding
+basic_ssh_client_alive_interval: 300     # Seconds between keepalive messages (5 minutes)
+basic_ssh_client_alive_count_max: 3      # Number of missing client responses before disconnecting
+basic_ssh_max_auth_tries: 6              # Maximum number of authentication attempts per connection
+
+# Optional: Define specific key exchange algorithms for improved security
+# Leave undefined to use system defaults
+# basic_ssh_kex_algorithms: "curve25519-sha256,diffie-hellman-group-exchange-sha256"
+
+# Optional: Define specific ciphers for improved security
+# Leave undefined to use system defaults
+# basic_ssh_ciphers: "chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com"
+
+###########################################
+# SYSTEM LOGGING & INFORMATION
+###########################################
+
+# Information to display in the Message of the Day (MOTD)
+# This text will be shown to users upon login
+basic_motd_info: |
+  Ansible Infos:
+    ansible_fqdn       : {{ ansible_fqdn }}
+    inventory_hostname : {{ inventory_hostname }}
+    group_names        : {{ group_names | join(', ') }}
+
+# Kernel parameters configuration via sysctl
+# Example:
+# basic_sysctl_config:
+#   - key: "net.ipv4.ip_forward"
+#     value: "1"
+#   - key: "vm.swappiness"
+#     value: "10"
+#   - key: "fs.inotify.max_user_watches"
+#     value: "524288"
+#     state: "present"  # Optional, defaults to "present"
+#     reload: true      # Optional, defaults to true
+#     file: "/etc/sysctl.d/custom.conf"  # Optional
+basic_sysctl_config: []
+
+# journald configuration settings
+# Example:
+# basic_journald:
+#   - "Storage=persistent"
+#   - "SystemMaxUse=1G"
+#   - "RuntimeMaxUse=128M"
+basic_journald: []
+
+###########################################
+# TIME SYNCHRONIZATION
+###########################################
+
+# Whether to install time synchronization packages
+basic_install_time_sync: true
+
+# Whether to remove legacy NTP packages
+basic_remove_legacy_ntp: true
+
+# NTP servers configuration (optional)
+# Example:
+# basic_ntp_servers:
+#   - "pool.ntp.org"
+#   - "time.google.com"
+basic_ntp_servers: []
+
+# NTP configuration files to modify
+# Example:
+# basic_ntp_config:
+#   - path: "/etc/systemd/timesyncd.conf"
+#     regexp: "^#?NTP="
+#     line: "NTP={{ basic_ntp_servers | join(' ') }}"
+basic_ntp_config: []

@@ -1,0 +1,32 @@
+---
+- name: Converge
+  hosts: instance
+  become: true
+  vars_files:
+    - vars.yml
+  vars:
+    basic_hostname: instance
+    basic_redirect_root_mail: admin@example.com
+    basic_hosts_unsafe_writes: true
+    basic_passwordless_sudo: true
+    basic_sudo_users:
+      - user: test_sudo_user
+        authorized_keys:
+          - "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC7vPKq test@example.com"
+        password: "$1$Q4zVybvT$7f9ZBJ9mC2eqzXRWYFc5D." # password
+    basic_standard_users:
+      - user: test_standard_user
+        authorized_keys:
+          - "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC7vPKq test@example.com"
+        groups:
+          - bar
+    basic_time_zone: "Etc/UTC"
+    basic_locale: "en_US.UTF-8"
+    basic_locale_list:
+      - "fr_FR.UTF-8"
+      - "fr_LU.UTF-8"
+      - "ar_IN.UTF-8"
+      - "ga_IE.UTF-8"
+  tasks:
+    - name: Run all tasks from main.yml
+      ansible.builtin.include_tasks: "{{ playbook_dir }}/../../tasks/main.yml"

@@ -1,0 +1,25 @@
+---
+# Playbook for variables to be used in molecule testing
+- name: Variables for molecule tests
+  hosts: all
+  gather_facts: false
+  vars:
+    basic_common_packages:
+      - logrotate
+      - anacron
+      - vim
+      - dbus
+      - htop
+      - unzip
+      - zip
+      - dnsutils
+      - iftop
+      - iotop
+      - dstat
+      - ncdu
+      - tree
+      - traceroute
+      - sysstat
+      - nload
+      - mtr
+      - mc
