@@ -5,26 +5,26 @@ ENV container=docker \
     LC_ALL=en_US.UTF-8 \
     TERM=xterm
 
-RUN (cd /lib/systemd/system/sysinit.target.wants/; for i in *; do [ $i == systemd-tmpfiles-setup.service ] || rm -f $i; done); \
-    rm -f /lib/systemd/system/multi-user.target.wants/*;\
-    rm -f /etc/systemd/system/*.wants/*;\
-    rm -f /lib/systemd/system/local-fs.target.wants/*; \
-    rm -f /lib/systemd/system/sockets.target.wants/*udev*; \
-    rm -f /lib/systemd/system/sockets.target.wants/*initctl*; \
-    rm -f /lib/systemd/system/basic.target.wants/*;\
-    rm -f /lib/systemd/system/anaconda.target.wants/*;
+RUN (cd /lib/systemd/system/sysinit.target.wants/; for i in *; do [ $i = systemd-tmpfiles-setup.service ] || rm -f "$i"; done) || true && \
+    rm -f /lib/systemd/system/multi-user.target.wants/* && \
+    rm -f /etc/systemd/system/*.wants/* && \
+    rm -f /lib/systemd/system/local-fs.target.wants/* && \
+    rm -f /lib/systemd/system/sockets.target.wants/*udev* && \
+    rm -f /lib/systemd/system/sockets.target.wants/*initctl* && \
+    rm -f /lib/systemd/system/basic.target.wants/* && \
+    rm -f /lib/systemd/system/anaconda.target.wants/*
 
-RUN dnf makecache && dnf update -y && \
-    INSTALL_PKGS="openssh-server rsyslog curl systemd sudo bash iproute python3 python3-pip redhat-lsb-core" && \
-    dnf -y --setopt=tsflags=nodocs install $INSTALL_PKGS && \
-    dnf clean all && \
+RUN dnf makecache && \
+    INSTALL_PKGS="openssh-server rsyslog curl systemd sudo bash iproute python3 python3-pip redhat-lsb-core glibc-langpack-en" && \
+    dnf -y --setopt=tsflags=nodocs --setopt=install_weak_deps=False install $INSTALL_PKGS && \
+    dnf -y clean all && rm -rf /var/cache/dnf/* && \
     touch /etc/sysconfig/network && \
-    localedef -f UTF-8 -i en_US en_US.UTF-8
+    localedef -f UTF-8 -i en_US en_US.UTF-8 || true
 
 RUN cp /bin/true /sbin/agetty
 
-RUN mkdir -p /etc/systemd/system/systemd-timesyncd.service.d/
-RUN bash -c 'echo -e "[Unit]\nConditionVirtualization=" > /etc/systemd/system/systemd-timesyncd.service.d/override.conf'
+RUN mkdir -p /etc/systemd/system/systemd-timesyncd.service.d/ && \
+    bash -c 'echo -e "[Unit]\nConditionVirtualization=" > /etc/systemd/system/systemd-timesyncd.service.d/override.conf'
 
 STOPSIGNAL SIGRTMIN+3
 

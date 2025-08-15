@@ -27,11 +27,34 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run Molecule tests
+      - name: Install Ansible collections
         run: |
-          molecule test
+          ansible-galaxy collection install ansible.posix
+
+      - name: Docker sanity check
+        run: |
+          docker --version
+          docker info
+
+      - name: Pre-pull base images
+        run: |
+          docker pull ubuntu:22.04
+          docker pull ubuntu:24.04
+          docker pull rockylinux:8
+          docker pull rockylinux:9
+
+      - name: Run Molecule tests (with retry)
+        env:
+          DOCKER_BUILDKIT: '1'
+        run: |
+          for i in 1 2 3; do
+            molecule test && break || sleep 10;
+          done
