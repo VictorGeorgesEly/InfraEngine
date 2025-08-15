@@ -52,13 +52,17 @@ distro_specific_packages:
   redhat:
     legacy:
       - mailx
+      - nmap-ncat
     recent:
       - mailx
+      - nmap-ncat
     epel_packages:
       "7":
         - epel-release
-      "8": []
-      "9": []
+      "8":
+        - epel-release
+      "9":
+        - epel-release
     pip_executable:
       legacy: "pip3"
       recent: "pip3"

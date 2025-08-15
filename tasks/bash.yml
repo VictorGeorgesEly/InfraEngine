@@ -9,7 +9,7 @@
 - name: Update users .bashrc
   ansible.builtin.copy:
     src: "files/.bashrc"
-    dest: "~{{ item.user }}/.bashrc"
+    dest: "{{ (item.home if (item.home is defined and item.home) else '/home/' + item.user) + '/.bashrc' }}"
     owner: "{{ item.user }}"
     group: "{{ item.user }}"
     mode: "u=rw,g=r,o=r"

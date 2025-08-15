@@ -1,5 +1,10 @@
 ---
 
+- name: Ensure is_recent_distro is defined
+  ansible.builtin.set_fact:
+    is_recent_distro: "{{ (distro_specific_packages[distro_family]['is_recent']) | bool }}"
+  when: is_recent_distro is not defined
+
 - name: Get time synchronization packages for current distribution
   ansible.builtin.set_fact:
     time_sync_packages: "{{ time_sync_config[distro_family]['recent' if is_recent_distro else 'legacy']['packages'] }}"
@@ -31,13 +36,8 @@
     ('systemd-timesyncd.service active: yes' in basic_timedatectl_result.stdout or
      'NTP enabled: yes' in basic_timedatectl_result.stdout or
      'NTP service: active' in basic_timedatectl_result.stdout)
-  changed_when: >-
-    basic_timedatectl_result.rc == 0 and not
-    ('systemd-timesyncd.service active: yes' in basic_timedatectl_result.stdout or
-     'NTP enabled: yes' in basic_timedatectl_result.stdout or
-     'NTP service: active' in basic_timedatectl_result.stdout)
-  failed_when: >-
-    false
+  changed_when: "{{ basic_timedatectl_result.rc == 0 and not ('systemd-timesyncd.service active: yes' in basic_timedatectl_result.stdout or 'NTP enabled: yes' in basic_timedatectl_result.stdout or 'NTP service: active' in basic_timedatectl_result.stdout) }}"
+  failed_when: false
 
 - name: Configure NTP servers
   ansible.builtin.lineinfile:

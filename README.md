@@ -20,7 +20,7 @@ This Ansible role provides comprehensive system configuration for Debian and Red
 ### 📦 Package Management
 - Automatic installation of essential packages per distribution
 - Extra package installation across all distributions
-- Python package management (pip/pipx based on distribution)
+- Python package management via pip
 - Distribution-specific package handling
 
 ### 🛡️ Security Configuration
@@ -141,7 +141,7 @@ basic_extra_packages:                      # Extra packages to install
   - "htop"
   - "git"
 
-basic_pip_packages:                        # Python packages via pip/pipx
+basic_pip_packages:                        # Python packages via pip
   - "speedtest-cli"
   - "bpytop"
   - "ansible-lint"
@@ -396,14 +396,12 @@ molecule verify
 
 ## Dependencies
 
-This role has no external role dependencies but requires these Ansible collections:
-- `ansible.builtin`
+This role has no external role dependencies but requires this Ansible collection:
 - `ansible.posix`
-- `community.general`
 
 Install with:
 ```bash
-ansible-galaxy collection install ansible.posix community.general
+ansible-galaxy collection install ansible.posix
 ```
 
 ## Compatibility

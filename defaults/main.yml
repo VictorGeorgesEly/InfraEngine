@@ -43,7 +43,7 @@ basic_passwordless_sudo: false
 basic_extra_packages: []
 
 # Python packages to install via pip
-# For Debian/Ubuntu: on Ubuntu 24+ these will be installed with pipx
+# These will be installed with pip across distributions
 basic_pip_packages:
   - speedtest-cli
   - bpytop
@@ -82,6 +82,17 @@ basic_hostname: ""
 # Set to true when /etc/hosts is on a mounted filesystem
 # that doesn't support atomic writes
 basic_hosts_unsafe_writes: false
+
+# Internal: locale configuration per OS family
+# Used by tasks/locale.yml
+locale_config:
+  debian:
+    requires_locale_gen: true
+    locale_gen_file: "/etc/locale.gen"
+    locale_format: "item UTF-8"
+    locale_gen_command: "/usr/sbin/locale-gen"
+  redhat:
+    requires_locale_gen: false
 
 ###########################################
 # MAIL CONFIGURATION

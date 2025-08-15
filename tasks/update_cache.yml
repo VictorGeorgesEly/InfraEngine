@@ -1,23 +1,13 @@
 ---
-# Dynamic task to update package cache based on distribution
+# Mise à jour du cache des paquets selon la famille de distribution
 
-- name: Update package cache using dynamic module selection
-  ansible.builtin.set_fact:
-    update_module: "{{ distro_specific_packages[distro_family]['pkg_manager_update']['module'] }}"
-    update_params: "{{ distro_specific_packages[distro_family]['pkg_manager_update']['params'] }}"
-
-- name: Update package cache for Debian-based systems
+- name: Mettre à jour le cache APT (Debian/Ubuntu)
   ansible.builtin.apt:
-    update_cache: "{{ update_params.update_cache | default(true) }}"
-  when: update_module == 'ansible.builtin.apt'
+    update_cache: true
+    cache_valid_time: 3600
+  when: distro_family == 'debian'
 
-- name: Update package cache for RedHat-based systems
-  ansible.builtin.dnf:
-    update_cache: "{{ update_params.update_cache | default(true) }}"
-  when: update_module == 'ansible.builtin.yum' or update_module == 'ansible.builtin.dnf'
-
-# Add more update tasks here for other package managers as needed
-# - name: Update package cache for Arch-based systems
-#   community.general.pacman:
-#     update_cache: "{{ update_params.update_cache | default(true) }}"
-#   when: update_module == 'community.general.pacman'
+- name: Mettre à jour le cache YUM/DNF (RedHat/CentOS/Rocky)
+  ansible.builtin.yum:
+    update_cache: true
+  when: distro_family == 'redhat'

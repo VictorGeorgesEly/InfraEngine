@@ -18,7 +18,7 @@
 
 - name: Determine if we are using a recent distribution
   ansible.builtin.set_fact:
-    is_recent_distro: "{{ distro_specific_packages[distro_family]['is_recent'] }}"
+    is_recent_distro: "{{ (distro_specific_packages[distro_family]['is_recent']) | bool }}"
 
 - name: Install extra and specific packages
   ansible.builtin.package:
@@ -32,7 +32,7 @@
   when: ansible_distribution == 'CentOS' and ansible_distribution_major_version == '7'
 
 - name: Install pip packages
-  community.general.pip:
+  ansible.builtin.pip:
     executable: "{{ distro_specific_packages[distro_family]['pip_executable']['recent' if is_recent_distro else 'legacy'] }}"
     name: "{{ basic_pip_packages }}"
     state: present
